@@ -12,7 +12,7 @@ function str(v: unknown, fallback = ''): string {
 }
 
 export interface ToProtoJsonInput {
-  messages?: { severity?: string; message?: string; file?: string; line?: number }[];
+  messages?: { severity?: string; message?: string; file?: string; line?: number; column?: number }[];
   currencies?: { code: string; issuer?: string }[];
 }
 
@@ -96,12 +96,18 @@ export function generateProtobuf(doc: Doc, packageName?: string): string {
 
 /** Proto3 JSON canonical mapping serializer. */
 export function toProtoJson(report: ToProtoJsonInput): string {
-  const diagnostics = (report.messages ?? []).map((m) => ({
-    message: m.message ?? '',
-    severity: (m.severity ?? 'SEVERITY_INFO').toUpperCase().replace(/^SEVERITY_/, 'SEVERITY_'),
-    file: m.file ?? '',
-    line: m.line ?? 0,
-  }));
+  const diagnostics = (report.messages ?? []).map((m) => {
+    const raw = (m.severity ?? 'info').toString().trim();
+    const upper = raw.toUpperCase();
+    const severity = upper.startsWith('SEVERITY_') ? upper : `SEVERITY_${upper}`;
+    return {
+      message: m.message ?? '',
+      severity,
+      file: m.file ?? '',
+      line: m.line ?? 0,
+      column: m.column ?? 0,
+    };
+  });
   const currencies = (report.currencies ?? []).map((c) => ({
     code: c.code,
     issuer: c.issuer ?? '',
@@ -112,6 +118,7 @@ export function toProtoJson(report: ToProtoJsonInput): string {
       severity: d.severity,
       file: d.file,
       line: d.line,
+      column: d.column,
     })),
     currencies,
     generatedAt: new Date(0).toISOString(),

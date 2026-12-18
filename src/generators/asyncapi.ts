@@ -91,6 +91,36 @@ export class AsyncApiGenerator {
     return toYaml(d) + '\n';
   }
 
+  validate(d?: AsyncApiDocument): string[] {
+    const doc = d ?? this.build();
+    const errors: string[] = [];
+    if (doc.asyncapi !== '3.0.0') errors.push('asyncapi must be 3.0.0');
+    if (!doc.info) errors.push('missing info');
+    if (!doc.channels) errors.push('missing channels');
+    if (!doc.operations) errors.push('missing operations');
+    // check $ref pointers
+    const refs: string[] = [];
+    const collect = (v: unknown) => {
+      if (typeof v !== 'object' || v === null) return;
+      if (Array.isArray(v)) { v.forEach(collect); return; }
+      for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
+        if (k === '$ref' && typeof val === 'string') refs.push(val);
+        else collect(val);
+      }
+    };
+    collect(doc);
+    for (const ref of refs) {
+      if (ref.startsWith('#/components/messages/')) {
+        const name = ref.split('/').pop()!;
+        if (!(name in doc.components.messages)) errors.push(`broken $ref ${ref}`);
+      } else if (ref.startsWith('#/channels/')) {
+        const name = ref.split('/').pop()!;
+        if (!(name in doc.channels)) errors.push(`broken $ref ${ref}`);
+      }
+    }
+    return errors;
+  }
+
   static generate(doc: Doc, format: 'yaml' | 'json' = 'yaml'): string {
     return new AsyncApiGenerator(doc).generate(format);
   }

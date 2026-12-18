@@ -94,6 +94,32 @@ export class GraphqlSchemaGenerator {
     lines.push(`# validators: ${validators.length}`);
     lines.push(`# principals: ${principals.length}`);
     lines.push('');
+    // typed fragments
+    lines.push('fragment CurrencyFields on Currency {');
+    lines.push('  code');
+    lines.push('  issuer');
+    lines.push('  contract');
+    lines.push('  name');
+    lines.push('  status');
+    lines.push('}');
+    lines.push('');
+    lines.push('fragment ValidatorFields on Validator {');
+    lines.push('  alias');
+    lines.push('  displayName');
+    lines.push('  host');
+    lines.push('  publicKey');
+    lines.push('  history');
+    lines.push('}');
+    lines.push('');
+    // tailored query operations
+    lines.push('query GetAnchor {');
+    lines.push('  anchor {');
+    lines.push('    name');
+    lines.push('    currencies { ...CurrencyFields }');
+    lines.push('    validators { ...ValidatorFields }');
+    lines.push('  }');
+    lines.push('}');
+    lines.push('');
     // mock resolver stubs pre-seeded from TOML
     lines.push('"""Mock resolver stubs (pre-seeded from stellar.toml)"""');
     lines.push(`# anchor name: ${orgName}`);
@@ -107,6 +133,22 @@ export class GraphqlSchemaGenerator {
       lines.push(`# principal: ${str(p.name)}`);
     }
     return lines.join('\n') + '\n';
+  }
+
+  validate(sdl?: string): string[] {
+    const src = sdl ?? this.generate();
+    const errors: string[] = [];
+    // balanced braces
+    let depth = 0;
+    for (const ch of src) {
+      if (ch === '{') depth++;
+      else if (ch === '}') {
+        depth--;
+        if (depth < 0) { errors.push('unbalanced brace'); break; }
+      }
+    }
+    if (depth !== 0) errors.push('unbalanced brace');
+    return errors;
   }
 
   static generate(doc: Doc): string {

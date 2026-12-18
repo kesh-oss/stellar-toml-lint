@@ -59,19 +59,24 @@ export class SdkStubGenerator {
     }
     const currencies = asArray(this.doc.CURRENCIES);
     const orgName = str((this.doc.DOCUMENTATION as Doc | undefined)?.ORG_NAME, 'Anchor');
+    const transferServer = str(this.doc.TRANSFER_SERVER);
+    const transferServerSep24 = str(this.doc.TRANSFER_SERVER_SEP0024);
+    const webAuth = str(this.doc.WEB_AUTH_ENDPOINT);
+    const kycServer = str(this.doc.KYC_SERVER);
+    const horizon = str(this.doc.HORIZON_URL);
     switch (this.lang) {
       case 'go':
-        return this.generateGo(currencies, orgName);
+        return this.generateGo(currencies, orgName, transferServer, webAuth, horizon);
       case 'rust':
-        return this.generateRust(currencies, orgName);
+        return this.generateRust(currencies, orgName, transferServer, webAuth, horizon);
       case 'python':
-        return this.generatePython(currencies, orgName);
+        return this.generatePython(currencies, orgName, transferServer, webAuth, horizon);
       default:
-        return this.generateTs(currencies, orgName);
+        return this.generateTs(currencies, orgName, transferServer, transferServerSep24, webAuth, kycServer, horizon);
     }
   }
 
-  private generateTs(currencies: Record<string, unknown>[], orgName: string): string {
+  private generateTs(currencies: Record<string, unknown>[], orgName: string, transferServer = '', transferServerSep24 = '', webAuth = '', kycServer = '', horizon = ''): string {
     const lines: string[] = [];
     lines.push(`// Generated from stellar.toml — ${orgName}`);
     lines.push('export const anchor = {');
@@ -83,19 +88,27 @@ export class SdkStubGenerator {
       lines.push(`    { code: ${JSON.stringify(code)}, ident: ${JSON.stringify(ident)}, issuer: ${JSON.stringify(str(c.issuer))}, contract: ${JSON.stringify(str(c.contract))} },`);
     }
     lines.push('  ],');
+    lines.push(`  transferServer: ${JSON.stringify(transferServer)},`);
+    lines.push(`  transferServerSep24: ${JSON.stringify(transferServerSep24)},`);
+    lines.push(`  webAuthEndpoint: ${JSON.stringify(webAuth)},`);
+    lines.push(`  kycServer: ${JSON.stringify(kycServer)},`);
+    lines.push(`  horizonUrl: ${JSON.stringify(horizon)},`);
     lines.push('} as const;');
     lines.push('');
     lines.push('export type Anchor = typeof anchor;');
     return lines.join('\n') + '\n';
   }
 
-  private generateGo(currencies: Record<string, unknown>[], orgName: string): string {
+  private generateGo(currencies: Record<string, unknown>[], orgName: string, transferServer = '', webAuth = '', horizon = ''): string {
     const lines: string[] = [];
     lines.push('package anchor');
     lines.push('');
     lines.push('import "fmt"');
     lines.push('');
     lines.push(`const OrgName = ${JSON.stringify(orgName)}`);
+    lines.push(`const TransferServer = ${JSON.stringify(transferServer)}`);
+    lines.push(`const WebAuthEndpoint = ${JSON.stringify(webAuth)}`);
+    lines.push(`const HorizonURL = ${JSON.stringify(horizon)}`);
     lines.push('');
     lines.push('type Currency struct {');
     lines.push('\tCode    string');
@@ -113,10 +126,13 @@ export class SdkStubGenerator {
     return lines.join('\n') + '\n';
   }
 
-  private generateRust(currencies: Record<string, unknown>[], orgName: string): string {
+  private generateRust(currencies: Record<string, unknown>[], orgName: string, transferServer = '', webAuth = '', horizon = ''): string {
     const lines: string[] = [];
     lines.push('// Generated from stellar.toml');
     lines.push(`pub const ORG_NAME: &str = ${JSON.stringify(orgName)};`);
+    lines.push(`pub const TRANSFER_SERVER: &str = ${JSON.stringify(transferServer)};`);
+    lines.push(`pub const WEB_AUTH_ENDPOINT: &str = ${JSON.stringify(webAuth)};`);
+    lines.push(`pub const HORIZON_URL: &str = ${JSON.stringify(horizon)};`);
     lines.push('');
     lines.push('#[derive(Debug, Clone)]');
     lines.push('pub struct Currency {');
@@ -132,7 +148,7 @@ export class SdkStubGenerator {
     return lines.join('\n') + '\n';
   }
 
-  private generatePython(currencies: Record<string, unknown>[], orgName: string): string {
+  private generatePython(currencies: Record<string, unknown>[], orgName: string, transferServer = '', webAuth = '', horizon = ''): string {
     const lines: string[] = [];
     lines.push('from dataclasses import dataclass');
     lines.push('from typing import List');
@@ -144,6 +160,9 @@ export class SdkStubGenerator {
     lines.push('    contract: str');
     lines.push('');
     lines.push(`ORG_NAME: str = ${JSON.stringify(orgName)}`);
+    lines.push(`TRANSFER_SERVER: str = ${JSON.stringify(transferServer)}`);
+    lines.push(`WEB_AUTH_ENDPOINT: str = ${JSON.stringify(webAuth)}`);
+    lines.push(`HORIZON_URL: str = ${JSON.stringify(horizon)}`);
     lines.push('');
     lines.push('CURRENCIES: List[Currency] = [');
     for (const c of currencies) {
